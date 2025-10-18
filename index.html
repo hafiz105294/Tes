@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tic Tac Toe Stylish</title>
+<style>
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background-color: #000;
+    color: white;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    margin: 0;
+    overflow: hidden;
+    transition: background 0.5s;
+  }
+
+  #difficulty {
+    margin-bottom: 15px;
+    padding: 8px;
+    font-size: 16px;
+    border-radius: 6px;
+    z-index: 2;
+    position: relative;
+  }
+
+  .board {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 100px);
+    grid-template-rows: repeat(3, 100px);
+    gap: 8px;
+    margin-bottom: 20px;
+    z-index: 2;
+    border: 2px solid white;
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .cell {
+    width: 100px;
+    height: 100px;
+    background-color: #111;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5em;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.3s, transform 0.2s;
+  }
+
+  .cell:hover {
+    background-color: #333;
+    transform: scale(1.05);
+  }
+
+  .x {
+    color: #ff4d4d;
+    text-shadow: 0 0 10px #ff4d4d;
+  }
+
+  .o {
+    color: #4da6ff;
+    text-shadow: 0 0 10px #4da6ff;
+  }
+
+  .message {
+    font-size: 1.5em;
+    opacity: 0;
+    transition: opacity 0.5s;
+    margin-bottom: 10px;
+    z-index: 2;
+    position: relative;
+  }
+
+  .win-line {
+    position: absolute;
+    height: 6px;
+    background-color: red;
+    border-radius: 4px;
+    z-index: 1;
+    box-shadow: 0 0 15px currentColor;
+    transform-origin: left center;
+    transition: transform 0.4s ease;
+  }
+
+  body::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    background: #000;
+    transition: background 1s;
+  }
+
+  .bg-win::before {
+    background: linear-gradient(270deg, #00ff99, #00ffff, #ff00ff, #ff9900);
+    background-size: 800% 800%;
+    animation: gradientMove 5s ease infinite;
+  }
+
+  @keyframes gradientMove {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  .bg-lose::before {
+    background: radial-gradient(circle, #ff0000, #660000, #000);
+    animation: redPulse 1.5s infinite alternate;
+  }
+
+  @keyframes redPulse {
+    0% { opacity: 0.6; }
+    100% { opacity: 1; }
+  }
+  
+  .scoreboard {
+  width: 324px; /* sesuai lebar board (3*100 + 2*8) */
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  z-index: 2;
+  position: relative;
+}
+
+.score {
+  font-size: 1.2em;
+  font-weight: bold;
+}
+
+.x-score {
+  color: #ff4d4d;
+  text-shadow: 0 0 5px #ff4d4d;
+}
+
+.o-score {
+  color: #4da6ff;
+  text-shadow: 0 0 5px #4da6ff;
+}
+
+  button {
+    padding: 10px 18px;
+    background-color: #ff6600;
+    border: none;
+    border-radius: 8px;
+    color: white;
+    font-size: 16px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+    z-index: 2;
+    position: relative;
+  }
+  
+  .title {
+  font-size: 2em;
+  margin-bottom: 15px;
+  color: #fff;
+  text-shadow: 0 0 15px #00ffff, 0 0 30px #ff00ff;
+  letter-spacing: 2px;
+  z-index: 2;
+  position: relative;
+}
+
+  button:hover {
+    background-color: #ff8533;
+  }
+</style>
+</head>
+<body>
+  <h1 class="title">Tic Tac Toe VS Bot (By Hafiz)<br><br></h1>
+  <select id="difficulty">
+    <option value="easy">Easy</option>
+    <option value="normal">Normal</option>
+    <option value="hard">Hard</option>
+  </select>
+  
+  <div class="scoreboard">
+  <div class="score x-score">X = <span id="xScore">0</span></div>
+  <div class="score o-score">O = <span id="oScore">0</span></div>
+</div>
+
+  <div class="board" id="board"></div>
+  <div class="message" id="message"></div>
+  <button onclick="resetGame()">Restart</button>
+
+  <script>
+const boardEl = document.getElementById('board');
+const messageEl = document.getElementById('message');
+let xScore = 0;
+let oScore = 0;
+const xScoreEl = document.getElementById('xScore');
+const oScoreEl = document.getElementById('oScore');
+let board = Array(9).fill('');
+let turn = 'player';
+let player = 'X';
+let bot = 'O';
+let gameOver = false;
+
+// === SUARA ===
+const clickSound = new Audio("https://files.catbox.moe/dn8u79.ogg");
+const winSound = new Audio("https://files.catbox.moe/617fjt.ogg");
+const loseSound = new Audio("https://files.catbox.moe/oypolg.ogg");
+
+clickSound.preload = 'auto';
+winSound.preload = 'auto';
+loseSound.preload = 'auto'; // ✅ penting
+
+async function playClick() {
+  try {
+    clickSound.currentTime = 0;
+    await clickSound.play();
+  } catch (error) {
+    console.error('Error memutar suara click:', error);
+  }
+}
+
+async function playWin() {
+  try {
+    winSound.currentTime = 0;
+    await winSound.play();
+  } catch (error) {
+    console.error('Error memutar suara win:', error);
+  }
+}
+
+async function playLose() {
+  try {
+    loseSound.currentTime = 0;
+    await loseSound.play();
+  } catch (error) {
+    console.error('Error memutar suara lose:', error);
+  }
+}
+
+function renderBoard() {
+  boardEl.innerHTML = '';
+  board.forEach((cell, idx) => {
+    const div = document.createElement('div');
+    div.classList.add('cell');
+    if (cell === 'X') div.classList.add('x');
+    if (cell === 'O') div.classList.add('o');
+    div.textContent = cell;
+    div.addEventListener('click', () => handlePlayerMove(idx));
+    boardEl.appendChild(div);
+  });
+  console.log('Papan dirender:', boardEl);
+}
+
+async function handlePlayerMove(idx) {
+  if (board[idx] !== '' || gameOver || turn !== 'player') return;
+  board[idx] = player;
+  await playClick();
+  renderBoard();
+  if (checkWinner(player)) return endGame(player);
+  if (board.every(c => c !== '')) return endGame('draw');
+  turn = 'bot';
+  setTimeout(botMove, 600);
+}
+
+async function botMove() {
+  if (gameOver) return;
+  const difficulty = document.getElementById('difficulty').value;
+  let move;
+  if (difficulty === 'easy') move = randomMove();
+  else if (difficulty === 'normal') move = smartMove(0.6);
+  else move = bestMove();
+
+  board[move] = bot;
+  await playClick();
+  renderBoard();
+  if (checkWinner(bot)) return endGame(bot);
+  if (board.every(c => c !== '')) return endGame('draw');
+  turn = 'player';
+}
+
+function randomMove() {
+  const available = board.map((v, i) => v === '' ? i : null).filter(v => v !== null);
+  return available[Math.floor(Math.random() * available.length)];
+}
+
+function smartMove(chance) {
+  if (Math.random() < chance) return randomMove();
+  return bestMove();
+}
+
+function bestMove() {
+  let bestScore = -Infinity;
+  let move;
+  for (let i = 0; i < 9; i++) {
+    if (board[i] === '') {
+      board[i] = bot;
+      let score = minimax(board, false);
+      board[i] = '';
+      if (score > bestScore) {
+        bestScore = score;
+        move = i;
+      }
+    }
+  }
+  return move;
+}
+
+function minimax(b, isMax) {
+  if (checkWinner(bot)) return 1;
+  if (checkWinner(player)) return -1;
+  if (b.every(c => c !== '')) return 0;
+
+  if (isMax) {
+    let best = -Infinity;
+    for (let i = 0; i < 9; i++) {
+      if (b[i] === '') {
+        b[i] = bot;
+        best = Math.max(best, minimax(b, false));
+        b[i] = '';
+      }
+    }
+    return best;
+  } else {
+    let best = Infinity;
+    for (let i = 0; i < 9; i++) {
+      if (b[i] === '') {
+        b[i] = player;
+        best = Math.min(best, minimax(b, true));
+        b[i] = '';
+      }
+    }
+    return best;
+  }
+}
+
+function checkWinner(sym) {
+  const winPatterns = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+  for (let line of winPatterns) {
+    if (line.every(i => board[i] === sym)) return line;
+  }
+  return null;
+}
+
+function drawWinningLine(line, sym) {
+  const lineEl = document.createElement('div');
+  lineEl.classList.add('win-line');
+  lineEl.style.backgroundColor = sym === 'X' ? '#ff4d4d' : '#4da6ff';
+  lineEl.style.color = sym === 'X' ? '#ff4d4d' : '#4da6ff';
+
+  const cellSize = 100; // ukuran cell
+  const gap = 8;        // gap antar cell
+
+  const key = line.join(',');
+  const style = { top: '0px', left: '0px', width: '', transform: '', transformOrigin: 'left center' };
+
+  switch (key) {
+    case '0,1,2': // horizontal atas
+      style.top = `${cellSize/2}px`;
+      style.left = '0px';
+      style.width = `${cellSize * 3 + gap * 2}px`;
+      style.transform = 'rotate(0deg)';
+      style.transformOrigin = 'left center';
+      break;
+    case '3,4,5': // horizontal tengah
+      style.top = `${cellSize + gap + cellSize/2}px`;
+      style.left = '0px';
+      style.width = `${cellSize * 3 + gap * 2}px`;
+      style.transform = 'rotate(0deg)';
+      style.transformOrigin = 'left center';
+      break;
+    case '6,7,8': // horizontal bawah
+      style.top = `${(cellSize + gap)*2 + cellSize/2}px`;
+      style.left = '0px';
+      style.width = `${cellSize * 3 + gap * 2}px`;
+      style.transform = 'rotate(0deg)';
+      style.transformOrigin = 'left center';
+      break;
+    case '0,3,6': // vertikal kiri
+      style.top = '0px';
+      style.left = `${cellSize/2}px`;
+      style.width = `${cellSize * 3 + gap * 2}px`;
+      style.transform = 'rotate(90deg)';
+      style.transformOrigin = 'left center';
+      break;
+    case '1,4,7': // vertikal tengah
+      style.top = '0px';
+      style.left = `${cellSize + gap + cellSize/2}px`;
+      style.width = `${cellSize * 3 + gap * 2}px`;
+      style.transform = 'rotate(90deg)';
+      style.transformOrigin = 'left center';
+      break;
+    case '2,5,8': // vertikal kanan
+      style.top = '0px';
+      style.left = `${(cellSize + gap)*2 + cellSize/2}px`;
+      style.width = `${cellSize * 3 + gap * 2}px`;
+      style.transform = 'rotate(90deg)';
+      style.transformOrigin = 'left center';
+      break;
+    case '0,4,8': // diagonal kiri atas → kanan bawah
+      style.top = `${cellSize/2}px`;
+      style.left = `${cellSize/2}px`;
+      style.width = `${Math.sqrt((cellSize*2 + gap*2)**2 + (cellSize*2 + gap*2)**2)}px`;
+      style.transform = 'rotate(45deg)';
+      style.transformOrigin = 'left center';
+      break;
+    case '2,4,6': // diagonal kanan atas → kiri bawah
+      style.top = `${cellSize/2}px`;
+      style.left = `${(cellSize + gap)*2 + cellSize/2}px`;
+      style.width = `${Math.sqrt((cellSize*2 + gap*2)**2 + (cellSize*2 + gap*2)**2)}px`;
+      style.transform = 'rotate(135deg)';
+      style.transformOrigin = 'left center';
+      break;
+  }
+
+  for (let p in style) lineEl.style[p] = style[p];
+  lineEl.style.transform += ' scaleX(0)';
+  boardEl.appendChild(lineEl);
+
+  setTimeout(() => {
+    lineEl.style.transform = style.transform + ' scaleX(1)';
+  }, 10);
+}
+
+function endGame(winner) {
+  gameOver = true;
+  document.body.classList.remove('bg-win', 'bg-lose');
+
+  const winLine = checkWinner(winner);
+  if (winLine) drawWinningLine(winLine, winner);
+
+  if (winner === 'draw') {
+    messageEl.textContent = 'SERI';
+  } else if (winner === 'X') {
+    messageEl.textContent = 'YOU WIN';
+    document.body.classList.add('bg-win');
+    xScore++;
+    xScoreEl.textContent = xScore;
+    playWin(); // ✅ pindahkan ke sini
+  } else {
+    messageEl.textContent = 'YOU LOSE';
+    document.body.classList.add('bg-lose');
+    oScore++;
+    oScoreEl.textContent = oScore;
+    playLose(); // ✅ tetap di sini
+  }
+
+  messageEl.style.opacity = 1;
+}
+
+function resetGame() {
+  board = Array(9).fill('');
+  gameOver = false;
+  turn = 'player';
+  document.body.classList.remove('bg-win', 'bg-lose');
+  messageEl.style.opacity = 0;
+  renderBoard();
+}
+
+renderBoard();
+  </script>
+</body>
+</html>
